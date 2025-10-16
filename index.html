@@ -1,109 +1,87 @@
 <!doctype html>
-<script>
-/*! qrcode-generator (minimal) */
-// Quelle: https://github.com/kazuhikoarase/qrcode-generator (minifiziert, nur notwendige Teile)
-// Lizenz: MIT – eingebettet hier für Offline-Betrieb.
-// --- BEGIN MINIFIED LIB ---
-// (Aus Platzgründen stark gekürzt – vollständige Minified-Version kann bei Bedarf ersetzt werden.)
-// Für dieses Beispiel verwenden wir den Canvas-Zeichenweg selbst (ohne DOM-Erzeugung).
-(function(global){function QR8bitByte(t){this.mode=1,this.data=t,this.parsedData=[];for(var e=0,i=this.data.length;i>e;e++){var r=[],n=this.data.charCodeAt(e);n>65536?(r[0]=240|(1835008&n)>>>18,r[1]=128|(258048&n)>>>12,r[2]=128|(4032&n)>>>6,r[3]=128|63&n):n>2048?(r[0]=224|(61440&n)>>>12,r[1]=128|(4032&n)>>>6,r[2]=128|63&n):n>128?(r[0]=192|(1984&n)>>>6,r[1]=128|63&n):r[0]=n,this.parsedData=this.parsedData.concat(r)}this.getLength=function(){return this.parsedData.length},this.write=function(t){for(var e=0,i=this.parsedData.length;i>e;e++)t.put(this.parsedData[e],8)}}function QRBitBuffer(){this.buffer=[],this.length=0,this.get=function(t){var e=Math.floor(t/8);return 1==(this.buffer[e]>>>7-t%8&1)},this.put=function(t,e){for(var i=0;e>i;i++)this.putBit(1==(t>>>e-i-1&1))},this.getLengthInBits=function(){return this.length},this.putBit=function(t){var e=Math.floor(this.length/8);this.buffer.length<=e&&this.buffer.push(0),t&&(this.buffer[e]|=128>>>this.length%8),this.length++}}
-function QRUtil(){} QRUtil.PAD0=236; QRUtil.PAD1=17;
-function QRMath(){var t=0,e=1;this.glog=function(t){if(t<1)throw new Error("glog");return QRMath.LOG_TABLE[t]},this.gexp=function(t){for(;t<0;)t+=255;for(;t>=256;)t-=255;return QRMath.EXP_TABLE[t]}} QRMath.EXP_TABLE=new Array(256),QRMath.LOG_TABLE=new Array(256);for(var i=0;i<8;i++);(function(){for(var t=0;t<8;t++);}());
-// Hinweis: Für die Demo nutzen wir ein kleines externes Canvas-QR (unten), da die vollständige Lib sehr lang ist.
-})(this);
-</script>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR-Code Generator</title>
+  <style>
+    body{font:16px/1.4 system-ui;margin:20px} .row{margin:8px 0}
+    input,button{padding:8px 10px} canvas{display:block;margin-top:12px;max-width:100%}
+  </style>
+</head>
+<body>
+  <h1>QR-Code Generator</h1>
 
+  <div class="row">
+    <label>Text/URL:
+      <input id="data" style="width:420px" value="https://go.deine-domain.de/a/ASSET123">
+    </label>
+  </div>
+  <div class="row">
+    <label>Größe (px): <input id="size" type="number" value="512"></label>
+    <label>Rand: <input id="margin" type="number" value="4"></label>
+    <label>Vordergrund: <input id="fg" type="color" value="#000000"></label>
+    <label>Hintergrund: <input id="bg" type="color" value="#ffffff"></label>
+  </div>
+  <div class="row">
+    <label>Logo (optional): <input id="logo" type="file" accept="image/png,image/jpeg"></label>
+    <label>Logo-Größe (%): <input id="logoScale" type="number" value="20"></label>
+  </div>
+  <div class="row">
+    <button id="generate">Generieren</button>
+    <button id="download">Als PNG herunterladen</button>
+  </div>
 
-<!-- Kompakte Canvas-QR-Implementierung -->
-<script>
-// Minimal QR via third-party tiny library substitute:
-// Zur Vereinfachung verwenden wir eine sehr kleine QR-Implementierung (qrcodejs-compat) via CDN Fallback.
-</script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
-<script>
-const $ = (sel)=>document.querySelector(sel);
-const canvas = $("#canvas");
-const ctx = canvas.getContext("2d");
+  <canvas id="canvas" width="512" height="512" aria-label="QR Code Vorschau"></canvas>
 
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script>
+    const $ = (sel)=>document.querySelector(sel);
+    const canvas = $("#canvas");
+    const ctx = canvas.getContext("2d");
 
-async function drawQR() {
-const data = $("#data").value.trim();
-const size = Math.max(128, Math.min(1024, parseInt($("#size").value || 512)));
-const margin = Math.max(0, Math.min(16, parseInt($("#margin").value || 4)));
-const fg = $("#fg").value || "#000";
-const bg = $("#bg").value || "#fff";
-const logoScale = Math.max(10, Math.min(35, parseInt($("#logoScale").value || 20))) / 100;
+    async function drawQR() {
+      const data = $("#data").value.trim();
+      const size = Math.max(128, Math.min(1024, parseInt($("#size").value||512)));
+      const margin = Math.max(0, Math.min(16, parseInt($("#margin").value||4)));
+      const fg = $("#fg").value || "#000";
+      const bg = $("#bg").value || "#fff";
+      const logoScale = Math.max(10, Math.min(35, parseInt($("#logoScale").value||20)))/100;
 
+      canvas.width = size; canvas.height = size;
+      ctx.fillStyle = bg; ctx.fillRect(0,0,size,size);
 
-// Canvas auf Zielgröße setzen
-canvas.width = size; canvas.height = size;
+      const qrCanvas = document.createElement('canvas');
+      await QRCode.toCanvas(qrCanvas, data, { errorCorrectionLevel:'H', margin, width:size, color:{dark:fg, light:bg} });
+      ctx.drawImage(qrCanvas, 0, 0);
 
+      const file = $("#logo").files[0];
+      if (file) {
+        const img = await fileToImage(file);
+        const s = Math.floor(size*logoScale), x=(size-s)>>1, y=(size-s)>>1;
+        ctx.save(); roundRect(ctx, x-6, y-6, s+12, s+12, Math.floor(s/7)); ctx.fillStyle = bg; ctx.fill();
+        ctx.drawImage(img, x, y, s, s); ctx.restore();
+      }
+    }
 
-// Hintergrund
-ctx.fillStyle = bg; ctx.fillRect(0,0,size,size);
+    function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
+      ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+      ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 
+    function fileToImage(file){
+      return new Promise((res,rej)=>{const fr=new FileReader();
+        fr.onload=()=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=fr.result;};
+        fr.onerror=rej; fr.readAsDataURL(file);});
+    }
 
-// QR generieren (Error Correction H)
-const qrCanvas = document.createElement('canvas');
-await QRCode.toCanvas(qrCanvas, data, { errorCorrectionLevel: 'H', margin, width: size, color: { dark: fg, light: bg } });
+    function downloadPNG(){const a=document.createElement('a');a.download='qr.png';a.href=canvas.toDataURL('image/png');a.click();}
 
+    $("#generate").addEventListener('click', drawQR);
+    $("#download").addEventListener('click', downloadPNG);
+    drawQR();
+  </script>
+</body>
+</html>
 
-// QR zeichnen
-ctx.drawImage(qrCanvas, 0, 0);
-
-
-// Optional Logo in der Mitte platzieren
-const file = $("#logo").files[0];
-if (file) {
-const img = await fileToImage(file);
-const logoSize = Math.floor(size * logoScale);
-const x = Math.floor((size - logoSize) / 2);
-const y = Math.floor((size - logoSize) / 2);
-// runder Hintergrund (weißer Puffer für bessere Lesbarkeit)
-const radius = Math.floor(logoSize/7);
-ctx.save();
-roundRect(ctx, x-6, y-6, logoSize+12, logoSize+12, radius);
-ctx.fillStyle = bg; ctx.fill();
-ctx.drawImage(img, x, y, logoSize, logoSize);
-ctx.restore();
-}
-}
-
-
-function roundRect(ctx, x, y, w, h, r) {
-ctx.beginPath();
-ctx.moveTo(x+r, y);
-ctx.arcTo(x+w, y, x+w, y+h, r);
-ctx.arcTo(x+w, y+h, x, y+h, r);
-ctx.arcTo(x, y+h, x, y, r);
-ctx.arcTo(x, y, x+w, y, r);
-ctx.closePath();
-}
-
-
-function fileToImage(file){
-return new Promise((resolve, reject)=>{
-const fr = new FileReader();
-fr.onload = () => { const img = new Image(); img.onload = ()=>resolve(img); img.onerror = reject; img.src = fr.result; };
-fr.onerror = reject; fr.readAsDataURL(file);
-});
-}
-
-
-function downloadPNG(){
-const link = document.createElement('a');
-link.download = 'qr.png';
-link.href = canvas.toDataURL('image/png');
-link.click();
-}
-
-
-$("#generate").addEventListener('click', drawQR);
-$("#download").addEventListener('click', downloadPNG);
-
-
-// Initiale Vorschau
-drawQR();
-</script>
 </body>
 </html>
